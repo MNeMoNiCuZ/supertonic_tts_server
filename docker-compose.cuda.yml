@@ -17,7 +17,6 @@ services:
     volumes:
       - cuda_cache:/home/ttsuser/.nv
     healthcheck:
-      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8765/health', timeout=5).raise_for_status()"]
       start_period: 2m
 
 volumes:

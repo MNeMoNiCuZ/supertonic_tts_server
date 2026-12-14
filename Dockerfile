@@ -44,7 +44,7 @@ EXPOSE 8765
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-    CMD python -c "import requests; requests.get('http://localhost:8765/health')" || exit 1
+    CMD ["python", "-c", "import json, sys; from urllib.request import urlopen; sys.exit(json.load(urlopen('http://127.0.0.1:8765/health', timeout=5)).get('model_loaded') is not True)"]
 
 # Run the server
 CMD ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8765"]
