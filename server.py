@@ -88,13 +88,18 @@ async def startup_event():
     logger.info("Loading TTS models...")
     try:
         onnx_dir = "assets/onnx"
-        text_to_speech = load_text_to_speech(onnx_dir, use_gpu=False)
+        use_gpu = os.environ.get("SUPERTONIC_USE_GPU") == "1"
+        text_to_speech = load_text_to_speech(onnx_dir, use_gpu=use_gpu)
         logger.info("TTS models loaded successfully")
         
         # Load default voice style
         default_voice_path = "assets/voice_styles/M1.json"
         default_voice_style = load_voice_style([default_voice_path], verbose=False)
         logger.info(f"Default voice style loaded: {default_voice_path}")
+        if use_gpu:
+            logger.info("Warming up CUDA inference...")
+            text_to_speech("Supertonic is ready.", default_voice_style, total_step=5)
+            logger.info("CUDA inference is ready")
         
     except Exception as e:
         logger.error(f"Failed to load models: {e}")

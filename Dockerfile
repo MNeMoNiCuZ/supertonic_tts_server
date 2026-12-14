@@ -10,8 +10,17 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy requirements first for better caching
-COPY requirements-server.txt .
-RUN pip install --no-cache-dir -r requirements-server.txt
+ARG SUPERTONIC_USE_GPU=0
+COPY requirements-server.txt requirements-server-cuda.txt ./
+RUN set -e; \
+    pip install --no-cache-dir -r requirements-server.txt; \
+    if [ "$SUPERTONIC_USE_GPU" = "1" ]; then \
+        pip uninstall -y onnxruntime; \
+        pip install --no-cache-dir --only-binary=:all: -r requirements-server-cuda.txt; \
+        python -c "from pathlib import Path; import site; print(*sorted((Path(site.getsitepackages()[0]) / 'nvidia').glob('*/lib')), sep=chr(10))" > /etc/ld.so.conf.d/nvidia-python.conf; \
+        ldconfig; \
+        pip check; \
+    fi
 
 # Copy application files
 COPY py/helper.py ./py/
@@ -25,8 +34,10 @@ RUN mkdir -p /app/results
 
 # Create non-root user
 RUN useradd -m -u 1000 ttsuser && \
-    chown -R ttsuser:ttsuser /app
+    chown -R ttsuser:ttsuser /app && \
+    install -d -o ttsuser -g ttsuser /home/ttsuser/.nv /home/ttsuser/.nv/ComputeCache
 USER ttsuser
+ENV SUPERTONIC_USE_GPU=${SUPERTONIC_USE_GPU}
 
 # Expose port
 EXPOSE 8765

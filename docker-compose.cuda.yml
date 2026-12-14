@@ -1,0 +1,24 @@
+# Start with: docker compose -f docker-compose.yml -f docker-compose.cuda.yml up -d --build
+services:
+  supertonic_tts_server:
+    build:
+      args:
+        SUPERTONIC_USE_GPU: "1"
+    image: supertonic_tts_server:cuda
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+      - cuda_cache:/home/ttsuser/.nv
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8765/health', timeout=5).raise_for_status()"]
+      start_period: 2m
+
+volumes:
+  cuda_cache:

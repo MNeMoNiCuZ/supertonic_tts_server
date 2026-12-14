@@ -182,7 +182,22 @@ def get_latent_mask(
 def load_onnx(
     onnx_path: str, opts: ort.SessionOptions, providers: list[str]
 ) -> ort.InferenceSession:
-    return ort.InferenceSession(onnx_path, sess_options=opts, providers=providers)
+    if not providers or providers[0] != "CUDAExecutionProvider":
+        return ort.InferenceSession(onnx_path, sess_options=opts, providers=providers)
+
+    session = ort.InferenceSession(
+        onnx_path,
+        sess_options=opts,
+        providers=[
+            ("CUDAExecutionProvider", {"cudnn_conv_algo_search": "HEURISTIC"}),
+            *providers[1:],
+        ],
+        enable_fallback=False,
+    )
+    if session.get_providers()[:1] != ["CUDAExecutionProvider"]:
+        raise RuntimeError(f"CUDAExecutionProvider could not load {onnx_path}")
+    print(f"CUDAExecutionProvider loaded {onnx_path}", flush=True)
+    return session
 
 
 def load_onnx_all(
@@ -221,7 +236,12 @@ def load_text_processor(onnx_dir: str) -> UnicodeProcessor:
 def load_text_to_speech(onnx_dir: str, use_gpu: bool = False) -> TextToSpeech:
     opts = ort.SessionOptions()
     if use_gpu:
-        raise NotImplementedError("GPU mode is not fully tested")
+        if "CUDAExecutionProvider" not in ort.get_available_providers():
+            raise RuntimeError(
+                "CUDAExecutionProvider is unavailable. "
+                "Install onnxruntime-gpu with CUDA and cuDNN."
+            )
+        providers = ["CUDAExecutionProvider"]
     else:
         providers = ["CPUExecutionProvider"]
         print("Using CPU for inference")
